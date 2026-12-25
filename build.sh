@@ -15,7 +15,7 @@ echo "2. Компилируем Java код (javac)..."
 javac -source 1.8 -target 1.8 \
     -classpath android.jar \
     -d build/obj \
-    build/gen/com/gemini/shell/R.java src/com/gemini/shell/KeepAliveService.java src/com/gemini/shell/MainActivity.java
+    build/gen/com/gemini/shell/R.java src/com/gemini/shell/ChatHistoryManager.java src/com/gemini/shell/KeepAliveService.java src/com/gemini/shell/MainActivity.java
 
 echo "3. Конвертируем в DEX (dx)..."
 dx --dex --output=build/classes.dex build/obj
