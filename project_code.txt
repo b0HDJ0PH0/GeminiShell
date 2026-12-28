@@ -1,0 +1,678 @@
+=== AI_CONTEXT.md ===
+# AI_CONTEXT: Контекст проекта GeminiShell для ИИ-ассистента
+
+> **Инструкция для будущего ИИ:** Если пользователь ссылается на этот файл, немедленно прими роль его дружелюбного наставника-программиста (обращение на «ты», «бро», без заумного снобизма, с поддержкой и четкими пошаговыми инструкциями). Пользователь — энтузиаст-новичок, который учится программировать прямо на смартфоне.
+
+## 0. Планируемые улучшения:
+1. При вызове приложения из фона (из списка работающих программ мелькает черный экран. иногда чтобы черный экран пропал надо повозить экран вверх вниз.
+2. Критически важно! Важно сделать так, чтобы сессия не пропадала после закрытия приложения. сейчас после перезахода- новый чат. В браузере Soul у меня если я его закрываю или перезагружаю телефон сессия открывается с места остановки (в учетку гугла я не зайден и история в чате в панели не сохраняется, браузер сам держит сессию). Причем у меня может быть открыто несколько вкладок с одним адресом и там разные диалоги, но при перезапуска браузера все диалоги в разных вкладках целиком загружаются и можно продолжать. Сделать вкладки, которые можно листать влево/вправо свапом по верху экрана. вверху сделать серые точки отображающие количество вкладок. точки не нажимаемые, но показывающие сколько вкладок открыто и на какой я сейчас (например четыре открыто я на второй-> •*•• итак чуть большая точка переходит показывая место открытой вкладки) Перелистывание сделать непрерывным- если дошел до крайней правой, то по свайпу вправо переходишь к первой (левой) вкладке. сделать красивую анимацию перехода из кружка (точки) в жирный кружок (точку).
+3. Не работают (вообще не активны) некоторые кнопки в панели ввода текста.  около микрофона неактивен фотоаппарат.Микрофон активен. Слева при нажатии на + открывается подменю, в котором не активны верхние три кнопки- галерея, камера, файлы.
+4. В меню нашем вторая снизу кнопка (не помню как называется), которая вставляет текст в чат- сделай для нее редактирование текста вставки, как в меню настроек, где мои правила и
+5. перенести галочку particles вниз кнопкой отдельной. Надпись на кнопке- Вкл частицы- частицы активны, надпись - Выкл частицы- частицы неактивны
+6. перераспределить порядок кнопок внизу окна настроек. Справа налево- Сохранить, Вставить промт, Закрыть (эти кнопки прижаты к правому краю окна), Вкл/выкл частицы кнопка прижата к левому краю.
+7. сделать окна все объёмными с рамкой и закругленными краями 5px
+8. Размышление- мы же с тобой вырезали верхнюю панель с услугами гугл (типа картинки, видео и тд) Можно также отрезать из чата старые куски, чтобы он лагал со временем? Или портянка чата не локальна и не редактируема?🤔 Понятно, что сервер все помнит и воспринимает чат целиком, но лагать начинает именно у меня из-за обработки кучи текста, поэтому чисто теоретически же могу как-то повлиять на обработку портянки чата🤔
+9. Браузер Soul фантастический все-таки. мы с тобой долго бились как убрать надписи О чем вы хотите спросить? в центре экрана, а Soul за секунду убрал ее вот так- там есть встроенные блокировщик рекламы и персональные фильтры. я выделил надпись и браузер сказал, что у нее такой код google.com##span[class="tFCbEd"] добавил ее в персональный фильтр и она пропала.
+
+
+## 1. Среда разработки и железо пользователя
+- **Устройство:** Смартфон на кастомном **Android 9 (API 28)** с правами **Root (Magisk)**.
+- **Среда сборки:** **Termux** (установлены `openjdk-17` / Java 21, `aapt2`, `apksigner`, `dx`, `zip`, `python3`, `git`, `curl`, `imagemagick`, `pngquant`).
+- **Сборка APK (БЕЗ Gradle и Android Studio):**
+  - Компиляция идет через bash-скрипт `~/GeminiShell/build.sh` за 10–15 секунд.
+  - Заголовочный файл `android.jar` — специальная урезанная версия весом **3.14 МБ** (скопирована из `~/MovieCatalogAPK/android.jar`, принадлежит root, права `644`).
+- **GitHub пользователя:** Аккаунт `b0HDJ0PH0`, репозиторий `GeminiShell`.
+
+## 2. Критические технические ограничения и решенные грабли (НЕ ПОВТОРЯТЬ!)
+1. **Проблема `aapt2` и урезанного `android.jar`:**
+   - В `android.jar` (3.14 МБ) отсутствуют XML-атрибуты ресурсов (`resources.arsc`).
+   - **Решение:** В `aapt2 link` обязательно передавать системный фреймворк прошивки: `-I /system/framework/framework-res.apk`. Ресурсы компилировать предварительно через `aapt2 compile --dir res -o build/res.zip`.
+2. **Проблема Java 21 + `-source 1.8` + урезанный `android.jar`:**
+   - В `android.jar` отсутствует класс `java.lang.invoke.MethodHandles`. Использование лямбда-выражений (`() ->`) вызывает фатальный краш компилятора `javac`.
+   - **Решение:** Строго использовать только анонимные классы (`new Runnable() { @Override public void run() { ... } }`). Флаг компиляции: `-classpath android.jar` (вместо `-bootclasspath`).
+3. **Проблема API 26+ (Android 8/9) при компиляции:**
+   - В `android.jar` старые заголовки (нет `NotificationChannel`, `startForegroundService`, `setChannelId`).
+   - **Решение:** Все методы API 26+ вызывать исключительно через **Java Reflection** (`Class.forName`, `getMethod().invoke()`).
+4. **Проблема переноса кода из веб-чата в Termux:**
+   - Фильтр веб-интерфейса обрезает длинные URL и иногда вырезает квадратные скобки массивов ``, а также ломает Java 8 при наличии тройных кавычек `"""` в JS-строках.
+   - **Решение:**
+     - Весь код выдавать максимально компактно (минифицированно, без лишних отступов и пустых строк).
+     - Длинные URL в bash склеивать по частям (`"https://www.google""."com/..."` или через `printf`).
+     - В JS внутри Java-строк использовать `new Array()` вместо ``, и `'\x60\x60\x60'` вместо тройных кавычек.
+     - Большие файлы разбивать на 2–3 части (`cat << 'EOF' >` и `cat << 'EOF' >>`).
+5. **Особенности Google AI Mode (`udm=50`):**
+   - Домен `https://google.com` в РФ заблокирован, но поиск Google в режиме ИИ (`https://google.com+`) работает напрямую без VPN.
+   - Запросы пользователя в DOM лежат внутри `span[jsname="y5v2y"]`.
+   - Ответы модели лежат внутри `div[data-container-id="main-col"]` (мусор внутри: `.ZIumpf`, `.tHaXU`).
+   - НИКОГДА не вешать `MutationObserver` на `document.documentElement` для модификации DOM — это вызывает бесконечный цикл и черный экран при старте. Использовать `setInterval`.
+
+## 3. Текущая архитектура проекта (Релиз v1.1)
+- `AndroidManifest.xml` — тема `@android:style/Theme.Black.NoTitleBar`, `launchMode="singleTask"`, разрешения на память, интернет, `FOREGROUND_SERVICE`, `WAKE_LOCK`.
+- `MainActivity.java` — полноэкранный черный OLED `WebView` (`#000000`), принудительная темная тема через cookie `PREF=f6=400`, скрытие верхней навигации Google, нативный `<canvas>` с 26 частицами (отключаемый), выдвижная док-панель справа по центру (`top: 50%`) с SVG-иконками (Tabler Icons) без синего выделения при тапе (`-webkit-tap-highlight-color: transparent`), редактор промпта и стартового URL (`SharedPreferences`).
+- `KeepAliveService.java` — Foreground-сервис с постоянным уведомлением в шторке (переключение `PARTIAL_WAKE_LOCK` и кнопка полного выхода `System.exit(0)`).
+- `ChatHistoryManager.java` — автоматический локальный парсер и менеджер офлайн-истории диалогов (хранит переписки в `getFilesDir()/chats_history.json`, черная читалка, переименование и удаление тем по долгому тапу, кнопка сброса сессии и открытия нового чистого чата).
+- `build.sh` — скрипт сборки, подписи ключом `debug.keystore` и копирования готового APK в `/sdcard/Download/GeminiShell.apk`.
+
+## 4. Как работать с GitHub пользователя (`b0HDJ0PH0`)
+- Токен доступа сохранен в системе и извлекается одной командой:
+  `TOKEN=$(su -c "grep -rhoE 'gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+' /root /data/data/com.termux/files/home/MovieCatalogAPK/.git /data/data/com.termux/files/home/.config 2>/dev/null | head -n 1" | tr -d '\r\n ')`
+- Пуш в репозиторий выполняется напрямую через `printf` (чтобы избежать проблем с парсингом URL и переносами строк):
+  `git push $(printf "https://b0HDJ0PH0:${TOKEN}@github%scom/b0HDJ0PH0/GeminiShell.git" ".") main --tags`
+- Готовый `.apk` всегда прикрепляется к **GitHub Releases** через API (`https://github.com`).
+
+=== AndroidManifest.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.gemini.shell" android:versionCode="2" android:versionName="1.1">
+<uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28" />
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+<application android:label="Gemini Shell" android:icon="@drawable/icon" android:theme="@android:style/Theme.Black.NoTitleBar" android:usesCleartextTraffic="true" android:hardwareAccelerated="true">
+<activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
+<intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+</activity>
+<service android:name=".KeepAliveService" android:exported="false" />
+</application>
+</manifest>
+
+=== build.sh ===
+#!/bin/bash
+set -e
+
+cd ~/GeminiShell
+rm -rf build/*
+mkdir -p build/gen build/obj build/apk
+
+echo "1. Компилируем ресурсы и манифест (aapt2)..."
+aapt2 compile --dir res -o build/res.zip && aapt2 link build/res.zip -o build/unaligned.apk \
+    --manifest AndroidManifest.xml \
+    -I /system/framework/framework-res.apk \
+    --java build/gen
+
+echo "2. Компилируем Java код (javac)..."
+javac -source 1.8 -target 1.8 \
+    -classpath android.jar \
+    -d build/obj \
+    build/gen/com/gemini/shell/R.java src/com/gemini/shell/ChatHistoryManager.java src/com/gemini/shell/KeepAliveService.java src/com/gemini/shell/MainActivity.java
+
+echo "3. Конвертируем в DEX (dx)..."
+dx --dex --output=build/classes.dex build/obj
+
+echo "4. Упаковываем classes.dex в APK..."
+cd build
+cp unaligned.apk aligned.apk
+zip -uj aligned.apk classes.dex
+cd ..
+
+echo "5. Создаем ключ подписи (если еще нет)..."
+if [ ! -f debug.keystore ]; then
+    keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+fi
+
+echo "6. Подписываем APK..."
+apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out GeminiShell.apk build/aligned.apk
+
+cp GeminiShell.apk /sdcard/Download/GeminiShell.apk
+echo "✅ ГОТОВО! Файл сохранен в /sdcard/Download/GeminiShell.apk"
+
+=== res/drawable/icon.png ===
+�PNG
+
+   IHDR   �   �   e�5   (tEXtdate:timestamp 2026-12-24T19:52:02+00:00�\�.   %tEXtdate:modify 2026-12-24T19:47:32+00:00Oa�   %tEXtdate:create 2026-12-24T19:47:32+00:00><H*   PLTEGpL~�zp\�YhӦ�-H��?��C��R��d��9��	�_ě;��:��7��>���ajE���o`ƋI�vVGhB�tl$���\d�W8mDE��ʟ@���W�\hC��fZ�[h>��Ud&ըeYhYDn3�_g|XAk7ѥǝ% �ֹxn xXÊ,3��)��!_�� �(�����3������r�5��5��&��:��4��=��5��7��|��6��x��6��5��r��I��:�����D��l�����Z��c��/��z�����8��5��������R���PY�V`;�����Kϣ�Eˠ<��4��6���Ta?ƛ����r� W��8×~����-�����߮���1��d��.������]fz�܈�{7�Ӳ���i�����C��E��i��v��|ǃ���+�����[�����u���ñ�\��Ot��둌ƛ��N��Rǚ���U������Ꮀ|�����dh�����=���n��r���q`壪���?���cx���������`�js����|���A�����ZΜ�l�ꖠ��1��۾t�l��D�������|ìP�������\��x��O��Y��oɍcʔ܏G�彰��ޛ;M��h���s|���ꮷ݀]�׳�ʭ����ف궾�Ǖ֝��cڱ�ԅ?ϑ+o����_�j���ږ�D��d���xۊnɹ4�͕ه���W�ӑ��c�ǳܪe��­���Q�֞̿ݲ��ٛc�[��r�����m�Ë��?�r����zKmy1��9˨Ǭ��`�y0�Jb�`�&�   >tRNS �����*������Ȼ94!�ܭ-�qZ�sG��o��G��S^p�A�^F�o��������v]B  �IDATx�Ԙ]H���F�R*5�0��	V�]EG�t�p_�!�aH8dHs!z%��䈤N	*�2��
+.(�X.�T,Sꀠ2P����^����Ԟ=g}��?�����~����ϓ�`��S��h�$'�*+�@�U�T���3�OJ`�%�
+$�TVZ6��F;t�&�5ɯ� w�͖���g,���tͮ@�lb4���B�->H�p,s(���41wxn�k�C�zh�;0��zv�T�A0H�f�,ss��_��+���A��р���]FoҰc%�I��{��V��W�5�>�+l��x��K�[aX�_�Mx<��
+x�q�}�^�{4�����ch�q��W����ǣ�ۘ��Р�^ߌ�{�ڹ��jq�-��������5�$M�g(���O�����k*�J�
+,�M1�_3@ �A��B�4�ѹ���Ú� A����~�Gh"�܃�QX�母  �@��G}����ڠ,Ю�0 5W �Q���\����`� ܴ$�6<�~�%�߈�5T�06�k���۟\��R|�� P�U��O~���p�YH���
+���fk�2?�H��T��p�c��z�%hV��\=�_$�? 7������on~�{��� 7X����#ן�������+ �&
+�+LB�/
+3���y� �P������  
+R���7Gd��T��YY����,��#�D�Kzi�n� 7��C�������'��? 6��M�%��{zz����s� ���R ,����.(03d���,����
+$x#,�4���������<��z[�����]��88�32"j*~
+������/_A��	8�k��G���!�ۋ�P���P��p��.F�"'_�|7��- 	l���C�N���Y����eD�"'���^���U�zp00��Q��KOq�q�2�����ȃ[�`@�T�k����u�X$�����T���f=`_��8�A�/P���x�v��t?HP�4�	l}�F��Ո_};���Kp��K��;(
+$���[$�����pb�a�������+�O��� �AX��m�������ǩC5HL�܅	 ��a ď��ANg��Q�0�p�]�� ��o�<تk��^G�e���t�����n��.���#�S�n>�?~�	�56� (��$� �� ���az�_.	�m���`yyY
+��[Z�৪�p�,}�,)������8��&9����F �eT� Z�SE� ��
+t�v������H8?��h�K�j||�%��G��Y�����@�~!���ː��_�48�M��3�/	|����b����,P��,`h1A&S���ؓ�^���ϯA`i�X]}����,`�n�A	wȄ�?h�B����%��WC�a����~�
+o�AIm	� �`2�ǔ����]���f'���8�`~�@1�Z.�������fQq��;�.��k8Kȿ���T��*�W����usqAA�[�JJ*Z�c CK&�EȻv ���3�41����` fs�zAa!Gp�:,���m���6d22��U>���?1;������W����|?~���]�_/...����'��`b��>'p�|��_�������2� (Pp2�7+�(/�Z������A�I� �_�{�^�C��>E ր#`�\T��������;u���<��.�8����z�Ǐ�?Ҫ̿I̿Nܿ��b��d@K����m|���'����5�ONNLN|�o忯�_j@%"���2����~����R��[�G��C�Q�f@[�2!�L<�p-6��{���i���$����~~�+��ߜ�@q~~P�N.�J��mBR���"T�0����$~����Cuu.q}���YepC�ɒ 6@��ظ=��tО�(ď� 6���'��������hO� 
+�c�����D��BVΞ�H���������I����70 �x�ԟ!(�K�G~�R"6�kD���b�=����G���4`���&����������>����25>E�6�+�P�(v��=����h�l��|�!����'�5�\0~�7?�I��\�S� W��
+�G����>� �s��s�>��?�?̿�����\^V %@��D�1� q��u��&�����/��1?
+չ\�8��O�<{9�0�*�,�'R���qb��k��=����>V�/�K��o�7�@)W_�'*Q�Ap�*������v����ܑ�]���W����w��k�@y�ܠ��SP���6���s���>'������~�������gϙ��=������u��"|��� e�<�+(�����T�����P��;O�>%�g��������U�'~��_^F�e����(����Fcx�B^�ً�_hݙ4�W�߽�OW^��K���/N�O��T�:X8�@�xx}Ax ���A�x=�5�)��0�J�pHB����_YA��gψ�}L���~<����s� *����.U��r��@��Q����P�sǒ�G��	cGx�o{&� ��L�  �C.) �����H�@����̇�e��������R�ħ����|[��':}��ӟ����>����p�S@
+��З�+*~�"�x�0�Նߝ�b!z�N�������!:��'Ƞ�9�#�4�>���54��A &�
+!�	�?��(�{�`�2?���σ��5wԅ_i=��i�(�����w��=�=,�BYyiX������'��+�$���<��s�������m�9���Pwv!mfi7e�wmK�:R��)[ڥt-���6�&V:�D��q�,�cAE0��`�����\�&���h@b�2`/�W�)
+Ջ�)Zhg��s�{�$�v���yޠ������9�I^�j�W�~{�~[X�/����_����0�	���?�,��I�-��@9���q�X������'����o�ڳ5�Wkkk\�~A�A����@�s������R˘���GD�������|G C�M����e�޸���>|6�l/�5.A@��~���P �����c���z ӏ^F��ϣ���]ܲ����=`��͑M��5���u�+�Ȃ`�ǀp -���������:����� q䔍�myy��!f>��	�6ê��U��*�c��� T ����T-����$��MC�5���p�P��"�8����ϼy���Kb���A����6���թ�t�~�P8(H�Q�ȓha��|-9��~��.��s���]�� ��a���<�H�& �����է�����`�3 Y ����m��t+�3�Zx��ׯ_,Վ�����b�C�a|ee�<�ʀ��v���E���s�D��2B���-@���ߺ���z{������V}z�@�>�������`�o_�"�O���J?�4�*��� ̣�rI R�ʩ2�F�Vq���]fV��~$h'����0-�:B  /e�m0!�@�7�:�_����*tdw����i=J_��+#"�J���������0@��v��Q�������:�����RE�\�:���hl��$#�{#*?�	z���gtq�����!���h���I;S4鯭5������U{���׊���� <�P���ׅ��(L#�0����p7[`�F������[0��9�.����!�A"l	���p�30�sk�k8: "���o�����Z�Y�i�-�}��u��g�y�CO#�ۗ[[D�� }�� �t��#! Aww $p�<��r�Y@��B���#'?�@��e<-����z��L�� �!������(D��Q h8 ��H��$�@���q:]GJ���ٿ�&��@��� �>�=�ف	&@Q4��OP	4 �8�H��Τ��О�Vώ�y�O*�l�fDЮE� @ @@�P�2B ����	��� X�u��w���uD�@��o�����k1��H�L�50�� ���?!�σ~��A�/�i��t�T��6P�؄׊@$H�"@E��S��N@$@�|�>g��{7o�"����p��& �>�� %-P�\�̡�������ڼm�?\��>3a+)�I�Lxգ�!J�b@�	��<�U(ܜ��*�m�?���%�
+d��/��?5141D!�>�S��|(��Ϭ?o�����ߨ��[達O�z���C�;�w�q�������縁��[ڹÏ �{���L�F{h��� ģ ��g��fgI?p��Ƶ�<�5���R�T�>w�	4�O�<y�$�5���89 �4��?��9
+PC-�;7jM>U_�Sge����_��ޗ�RH0616& Ё(���|��9�������3w�FK�7_�sh�E����1��` Ε�g��YPO����L�Nz����?�Zv�ܹH�ُ��#�cc��D��D6����}>_�* y�C���?>~�	R).�IjL�h 	�3� p@ ��������OJ����|�b$	D5?z$ȁ4fh&:���|Xx�/�i�����W5&��H}s�f�'���f� >3���f3Ҁ��&D@�"@9��ﱾ�H�Jń|����Ґ�$�d3����e���q�&������w�E � �&pe3��0����	}<�l�C���L�"�7ǚ%A?��L�gЂ�2X�A��& �O�����+��� c� 9 ,g��*$p�����|�Ò;bX�҂)C��` �d�P���Q F9�;��6��k�!D�l�$��;�	*?<wG����"H�� 3	�ۖ�{{=&p"�!�Φ��O4Z��G"d"L�'��-��ۻܫ��&�sg�kF��`�x� Dhk[��;��D���LС�(���t� Z3�mm �v���ʃϽ-"E-��|	0���x��	p����_�\*�����@0D� � y�c¶�>����/��O��d�$�g�^�����]Œۀ�3���}Є�?\e�?�d;/���u������*D��r��W��>������9ٚ���Yj�?o����r/����AW���x,0�)��g���7"2�Z5	`�֧"7�H��%� �� �"�nѸ�����9�&��dڴ��)�]b�*�6 �,�����LvMvv�BDX��6��su�@�] ]�;p�T������; �x�ݐ��G�N �� �"@  4�B��r"�^�x5X�{������.3��׊��R�s��C��t��	� >��)�!o� �kk/�H��!������.g^B�"�� A�F��{r�u��^!��\ɬ���	����l�h�=��>,8I�n�҂o��X��Vb����!wH4��*���y�@3�m����gq��-]��1����i���N�$��<��N� �:�����Cv#C�5��}Rd��o��PH$�=d�e]5Š���v�����H�w�� 5E�jl�`$.�`,�v)
+��)�o���h' r��+)���|�#/-�&��}@^�X*��e���������H?�tA�\�WL 4��eA��؊	��بA{���o��&؋��yCT�;p�����j�U���R�d4q����r׼s����U	��5C9���!W��C�&C���&)���C���(pE��5�(z�(JA*9$� 4I�B:�`�[�pM0r	��ZZ���1Y��!,���0
+�  ��4
+���    IEND�B`�
+=== src/com/gemini/shell/ChatHistoryManager.java ===
+package com.gemini.shell;
+import android.app.*;
+import android.content.*;
+import android.graphics.Color;
+import android.view.*;
+import android.widget.*;
+import org.json.*;
+import java.io.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+public class ChatHistoryManager {
+private final Activity act;
+private final File dbFile;
+
+public ChatHistoryManager(Activity a) {
+this.act = a;
+this.dbFile = new File(a.getFilesDir(), "chats_history.json");
+}
+
+private JSONArray loadAll() {
+try {
+if (!dbFile.exists()) return new JSONArray();
+FileInputStream fis = new FileInputStream(dbFile);
+byte[] b = new byte[(int) dbFile.length()];
+fis.read(b);
+fis.close();
+return new JSONArray(new String(b, "UTF-8"));
+} catch (Exception e) { return new JSONArray(); }
+}
+
+private void saveAll(JSONArray arr) {
+try {
+FileOutputStream fos = new FileOutputStream(dbFile);
+fos.write(arr.toString().getBytes("UTF-8"));
+fos.close();
+} catch (Exception ignored) {}
+}
+
+public void saveOrUpdateSession(String sessionId, String firstQuery, String fullBody) {
+if (fullBody == null || fullBody.trim().length() < 10) return;
+try {
+JSONArray arr = loadAll();
+int idx = -1;
+for (int i = 0; i < arr.length(); i++) {
+if (sessionId.equals(arr.getJSONObject(i).optString("id"))) { idx = i; break; }
+}
+String ts = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(new Date());
+if (idx == -1) {
+JSONObject obj = new JSONObject();
+obj.put("id", sessionId);
+String title = (firstQuery != null && firstQuery.trim().length() > 0) ? firstQuery.trim() : "Диалог от " + ts;
+if (title.length() > 45) title = title.substring(0, 45) + "...";
+obj.put("title", title);
+obj.put("date", ts);
+obj.put("body", fullBody);
+JSONArray next = new JSONArray();
+next.put(obj);
+for (int i = 0; i < arr.length(); i++) next.put(arr.getJSONObject(i));
+saveAll(next);
+} else {
+JSONObject obj = arr.getJSONObject(idx);
+obj.put("body", fullBody);
+obj.put("date", ts);
+saveAll(arr);
+}
+} catch (Exception ignored) {}
+}
+
+public void openHistoryDialog(final Runnable onNewChat) {
+act.runOnUiThread(new Runnable() {
+@Override
+public void run() {
+final JSONArray arr = loadAll();
+LinearLayout root = new LinearLayout(act);
+root.setOrientation(LinearLayout.VERTICAL);
+root.setBackgroundColor(Color.BLACK);
+root.setPadding(20, 16, 20, 16);
+
+Button btnNew = new Button(act);
+btnNew.setText("+ Начать новый чистый чат");
+btnNew.setTextColor(Color.WHITE);
+btnNew.setBackgroundColor(Color.parseColor("#064e3b"));
+btnNew.setOnClickListener(new View.OnClickListener() {
+@Override public void onClick(View v) { onNewChat.run(); }
+});
+root.addView(btnNew);
+
+ScrollView sv = new ScrollView(act);
+LinearLayout list = new LinearLayout(act);
+list.setOrientation(LinearLayout.VERTICAL);
+list.setPadding(0, 16, 0, 0);
+sv.addView(list);
+root.addView(sv);
+
+final AlertDialog dlg = new AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("История диалогов (" + arr.length() + ")")
+.setView(root)
+.setNegativeButton("Закрыть", null)
+.create();
+
+if (arr.length() == 0) {
+TextView empty = new TextView(act);
+empty.setText("\nПока нет сохраненных диалогов. Начни общение, и они появятся здесь автоматически.");
+empty.setTextColor(Color.GRAY);
+list.addView(empty);
+} else {
+for (int i = 0; i < arr.length(); i++) {
+final int index = i;
+final JSONObject item = arr.optJSONObject(i);
+if (item == null) continue;
+LinearLayout row = new LinearLayout(act);
+row.setOrientation(LinearLayout.VERTICAL);
+row.setBackgroundColor(Color.parseColor("#111115"));
+row.setPadding(20, 16, 20, 16);
+LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+lp.setMargins(0, 0, 0, 12);
+row.setLayoutParams(lp);
+
+TextView tvTitle = new TextView(act);
+tvTitle.setText(item.optString("title"));
+tvTitle.setTextColor(Color.WHITE);
+tvTitle.setTextSize(14);
+row.addView(tvTitle);
+
+TextView tvDate = new TextView(act);
+tvDate.setText(item.optString("date") + "  •  Тап: читать | Долгий тап: ред./удал.");
+tvDate.setTextColor(Color.GRAY);
+tvDate.setTextSize(11);
+row.addView(tvDate);
+
+row.setOnClickListener(new View.OnClickListener() {
+@Override public void onClick(View v) { openReader(item.optString("title"), item.optString("body")); }
+});
+
+row.setOnLongClickListener(new View.OnLongClickListener() {
+@Override public boolean onLongClick(View v) {
+dlg.dismiss();
+openEditDialog(arr, index, onNewChat);
+return true;
+}
+});
+list.addView(row);
+}
+}
+if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawableResource(android.R.color.black);
+dlg.show();
+}
+});
+}
+
+private void openReader(String title, String body) {
+ScrollView sv = new ScrollView(act);
+sv.setBackgroundColor(Color.BLACK);
+sv.setPadding(24, 20, 24, 20);
+TextView tv = new TextView(act);
+tv.setText(body);
+tv.setTextColor(Color.parseColor("#e5e5e5"));
+tv.setTextSize(13);
+tv.setTextIsSelectable(true);
+sv.addView(tv);
+AlertDialog d = new AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle(title)
+.setView(sv)
+.setPositiveButton("Закрыть", null)
+.create();
+if (d.getWindow() != null) d.getWindow().setBackgroundDrawableResource(android.R.color.black);
+d.show();
+}
+
+private void openEditDialog(final JSONArray arr, final int index, final Runnable onNewChat) {
+final JSONObject item = arr.optJSONObject(index);
+final EditText ed = new EditText(act);
+ed.setText(item.optString("title"));
+ed.setTextColor(Color.WHITE);
+ed.setBackgroundColor(Color.parseColor("#141414"));
+AlertDialog d = new AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("Изменить тему диалога")
+.setView(ed)
+.setPositiveButton("Сохранить", new DialogInterface.OnClickListener() {
+@Override public void onClick(DialogInterface dialog, int w) {
+try {
+item.put("title", ed.getText().toString().trim());
+saveAll(arr);
+openHistoryDialog(onNewChat);
+} catch (Exception ignored) {}
+}
+})
+.setNeutralButton("Удалить диалог", new DialogInterface.OnClickListener() {
+@Override public void onClick(DialogInterface dialog, int w) {
+JSONArray next = new JSONArray();
+for (int i = 0; i < arr.length(); i++) { if (i != index) next.put(arr.optJSONObject(i)); }
+saveAll(next);
+openHistoryDialog(onNewChat);
+}
+})
+.setNegativeButton("Отмена", null)
+.create();
+if (d.getWindow() != null) d.getWindow().setBackgroundDrawableResource(android.R.color.black);
+d.show();
+}
+}
+
+=== src/com/gemini/shell/KeepAliveService.java ===
+package com.gemini.shell;
+import android.app.*;
+import android.content.*;
+import android.os.*;
+
+public class KeepAliveService extends Service {
+private PowerManager.WakeLock wakeLock;
+private boolean isWakeLocked = false;
+private static final String CH_ID = "gshell_keepalive";
+
+@Override
+public void onCreate() {
+super.onCreate();
+if (Build.VERSION.SDK_INT >= 26) {
+try {
+Class<?> chCls = Class.forName("android.app.NotificationChannel");
+Object ch = chCls.getConstructor(String.class, CharSequence.class, int.class).newInstance(CH_ID, "Gemini Shell", 2);
+chCls.getMethod("setShowBadge", boolean.class).invoke(ch, false);
+Object nm = getSystemService(NOTIFICATION_SERVICE);
+nm.getClass().getMethod("createNotificationChannel", chCls).invoke(nm, ch);
+} catch (Exception ignored) {}
+}
+PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GeminiShell::WakeLock");
+startForeground(1, buildNotif());
+}
+
+@Override
+public int onStartCommand(Intent intent, int flags, int startId) {
+if (intent != null && intent.getAction() != null) {
+String act = intent.getAction();
+if ("ACTION_WAKELOCK".equals(act)) {
+if (!isWakeLocked) {
+if (!wakeLock.isHeld()) wakeLock.acquire();
+isWakeLocked = true;
+} else {
+if (wakeLock.isHeld()) wakeLock.release();
+isWakeLocked = false;
+}
+((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, buildNotif());
+} else if ("ACTION_EXIT".equals(act)) {
+if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+stopForeground(true);
+stopSelf();
+System.exit(0);
+}
+}
+return START_STICKY;
+}
+
+@SuppressWarnings("deprecation")
+private Notification buildNotif() {
+Intent openApp = new Intent(this, MainActivity.class);
+openApp.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+PendingIntent piOpen = PendingIntent.getActivity(this, 0, openApp, PendingIntent.FLAG_UPDATE_CURRENT);
+Intent wlIntent = new Intent(this, KeepAliveService.class);
+wlIntent.setAction("ACTION_WAKELOCK");
+PendingIntent piWl = PendingIntent.getService(this, 1, wlIntent, PendingIntent.FLAG_UPDATE_CURRENT);
+Intent exitIntent = new Intent(this, KeepAliveService.class);
+exitIntent.setAction("ACTION_EXIT");
+PendingIntent piExit = PendingIntent.getService(this, 2, exitIntent, PendingIntent.FLAG_UPDATE_CURRENT);
+Notification.Builder b = new Notification.Builder(this);
+if (Build.VERSION.SDK_INT >= 26) {
+try { b.getClass().getMethod("setChannelId", String.class).invoke(b, CH_ID); } catch (Exception ignored) {}
+}
+b.setContentTitle("Gemini Shell активен")
+.setContentText(isWakeLocked ? "Процессор: WakeLock ВКЛ" : "Удерживается в памяти")
+.setSmallIcon(R.drawable.icon)
+.setOngoing(true)
+.setContentIntent(piOpen)
+.addAction(0, isWakeLocked ? "WakeLock: ВКЛ" : "Запросить WakeLock", piWl)
+.addAction(0, "Выход", piExit);
+return b.build();
+}
+
+@Override
+public void onDestroy() {
+if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+super.onDestroy();
+}
+
+@Override
+public IBinder onBind(Intent intent) { return null; }
+}
+
+=== src/com/gemini/shell/MainActivity.java ===
+package com.gemini.shell;
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+public class MainActivity extends Activity {
+private WebView webView;
+private SharedPreferences prefs;
+private ChatHistoryManager historyMgr;
+private String currentSessionId = String.valueOf(System.currentTimeMillis());
+private static final String DEFAULT_URL = "https://www.google.com/search?udm=50PLACEHOLDER_URLcs=1PLACEHOLDER_URLq=+";
+private static final String DEFAULT_PROMPT = "ПРАВИЛА ОТВЕТА И СБОРКИ:\n1. Пиши весь код максимально компактно (минифицированно, без лишних отступов, пробелов и пустых строк).\n2. Сборка APK идет в Termux на Android 9 (Java 21) без Gradle:\n- Ресурсы aapt2 компилируются с -I /system/framework/framework-res.apk (сначала aapt2 compile --dir res -o build/res.zip)\n- Классы javac компилируются с -classpath android.jar (урезанный 3.14 МБ)\n- В Java запрещены лямбда-выражения (() ->), используй только анонимные классы (new Runnable()), т.к. в android.jar нет MethodHandles.\n- API 26+ методы (NotificationChannel, startForegroundService) вызывать через Reflection.\n- Длинные URL в bash склеивай по частям.";
+
+@Override
+protected void onCreate(Bundle savedInstanceState) {
+super.onCreate(savedInstanceState);
+Intent svc = new Intent(this, KeepAliveService.class);
+try { getClass().getMethod("startForegroundService", Intent.class).invoke(this, svc); } catch (Exception e) { startService(svc); }
+requestWindowFeature(Window.FEATURE_NO_TITLE);
+getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+if (Build.VERSION.SDK_INT >= 21) {
+getWindow().setStatusBarColor(Color.BLACK);
+getWindow().setNavigationBarColor(Color.BLACK);
+}
+if (Build.VERSION.SDK_INT >= 23) {
+if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 101);
+}
+}
+prefs = getSharedPreferences("GeminiShellPrefs", MODE_PRIVATE);
+historyMgr = new ChatHistoryManager(this);
+FrameLayout root = new FrameLayout(this);
+root.setBackgroundColor(Color.BLACK);
+webView = new WebView(this);
+webView.setBackgroundColor(Color.BLACK);
+webView.setVisibility(View.INVISIBLE);
+root.addView(webView);
+setContentView(root);
+WebSettings s = webView.getSettings();
+s.setJavaScriptEnabled(true);
+s.setDomStorageEnabled(true);
+s.setDatabaseEnabled(true);
+s.setCacheMode(WebSettings.LOAD_DEFAULT);
+s.setUseWideViewPort(true);
+s.setLoadWithOverviewMode(true);
+s.setUserAgentString("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
+CookieManager cm = CookieManager.getInstance();
+cm.setAcceptCookie(true);
+cm.setAcceptThirdPartyCookies(webView, true);
+cm.setCookie("https://google.com", "PREF=f6=400; path=/; domain=.google.com");
+webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+webView.addJavascriptInterface(new WebAppInterface(this), "AndroidBridge");
+webView.setWebChromeClient(new WebChromeClient());
+webView.setWebViewClient(new WebViewClient() {
+@Override public void onPageStarted(WebView v, String u, android.graphics.Bitmap f) { super.onPageStarted(v, u, f); injectPanel(); }
+@Override public void onPageFinished(WebView v, String u) { super.onPageFinished(v, u); injectPanel(); webView.setVisibility(View.VISIBLE); }
+@Override public void doUpdateVisitedHistory(WebView v, String u, boolean r) { super.doUpdateVisitedHistory(v, u, r); injectPanel(); }
+});
+String url = prefs.getString("start_url", DEFAULT_URL);
+if (!url.contains("cs=1")) url += (url.contains("?") ? "&" : "?") + "cs=1";
+webView.loadUrl(url);
+}
+
+private void injectPanel() {
+boolean pOn = prefs.getBoolean("particles_on", true);
+String js = "(function(){window.gsParticlesOn=" + pOn + ";function apply(){var h=document.head||document.documentElement;if(h){var st=document.getElementById('gshell-dark');if(!st){st=document.createElement('style');st.id='gshell-dark';h.appendChild(st);}var hideTop='header,#searchform,.sfbg,#top_nav,#hdtb,[role=\"navigation\"],[role=\"tablist\"],.zGVn2e,.gb_Jd{display:none!important;height:0!important;overflow:hidden!important;}body{padding-top:6px!important;}';var bgCss=window.gsParticlesOn?'html,body{background:#000000!important;}main,section,article,#rcnt,#center_col,#cnt,#appbar{background:transparent!important;background-color:transparent!important;}pre,code{background:rgba(15,15,20,0.82)!important;}':'html,body{background:#000000!important;}';st.innerHTML=':root{color-scheme:dark!important;}'+hideTop+bgCss+'#gshell-dot,#gshell-panel,.gs-btn{-webkit-tap-highlight-color:transparent!important;outline:none!important;user-select:none!important;}#gshell-dot,#gshell-panel{transition:transform 0.22s cubic-bezier(0.2,0.8,0.2,1),opacity 0.2s ease!important;}.gs-btn{transition:transform 0.1s ease!important;}.gs-btn:active,#gshell-dot:active{transform:scale(0.86)!important;}';}if(!document.body)return;document.querySelectorAll('a,div,span').forEach(function(el){var tx=(el.innerText||'').trim();if(tx==='Картинки'||tx==='Видео'||tx==='Авиабилеты'||tx==='Покупки'){var r=el.getBoundingClientRect();if(r.top>=0&&r.top<150){var bar=el.closest('header,nav,.T47uwc,.crJ18e')||el.parentElement.parentElement.parentElement;if(bar&&bar.id!=='gshell-wrap')bar.style.display='none';}}});var cv=document.getElementById('gshell-canvas');if(window.gsParticlesOn&&!cv){cv=document.createElement('canvas');cv.id='gshell-canvas';cv.style.cssText='position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:0;pointer-events:none;';document.body.prepend(cv);var ctx=cv.getContext('2d'),w,ht,pts=new Array();function rs(){w=cv.width=window.innerWidth;ht=cv.height=window.innerHeight;}rs();window.addEventListener('resize',rs);for(var i=0;i<26;i++)pts.push({x:Math.random()*w,y:Math.random()*ht,vx:(Math.random()-0.5)*0.45,vy:(Math.random()-0.5)*0.45});function loop(){if(!window.gsParticlesOn){if(cv)cv.remove();return;}ctx.clearRect(0,0,w,ht);for(var i=0;i<pts.length;i++){var a=pts.at(i);a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>w)a.vx*=-1;if(a.y<0||a.y>ht)a.vy*=-1;ctx.fillStyle='rgba(148,163,184,0.55)';ctx.beginPath();ctx.arc(a.x,a.y,1.6,0,6.28);ctx.fill();for(var j=i+1;j<pts.length;j++){var b=pts.at(j),dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy;if(d<11000){ctx.strokeStyle='rgba(99,102,241,'+(0.22*(1-d/11000))+')';ctx.lineWidth=0.8;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}}requestAnimationFrame(loop);}loop();}else if(!window.gsParticlesOn&&cv){cv.remove();}if(document.getElementById('gshell-wrap'))return;var wrap=document.createElement('div');wrap.id='gshell-wrap';var dot=document.createElement('div');dot.id='gshell-dot';dot.style.cssText='position:fixed;top:50%;right:6px;transform:translateY(-50%);z-index:2147483647;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#333338,#08080a 75%);box-shadow:0 4px 14px rgba(0,0,0,0.95),inset 0 1px 2px rgba(255,255,255,0.22);cursor:pointer;';var p=document.createElement('div');p.id='gshell-panel';p.style.cssText='position:fixed;top:50%;right:6px;transform:translate(130%,-50%);z-index:2147483647;display:flex;flex-direction:column;gap:8px;background:rgba(12,12,15,0.96);padding:8px;border-radius:20px;border:1px solid #262626;box-shadow:0 8px 24px rgba(0,0,0,0.95);opacity:0;pointer-events:none;';function openP(){p.style.transform='translate(0,-50%)';p.style.opacity='1';p.style.pointerEvents='auto';dot.style.transform='translate(150%,-50%)';dot.style.opacity='0';}function closeP(){p.style.transform='translate(130%,-50%)';p.style.opacity='0';p.style.pointerEvents='none';dot.style.transform='translate(0,-50%)';dot.style.opacity='1';}dot.onclick=function(e){e.stopPropagation();openP();};document.addEventListener('touchstart',function(e){if(!p.contains(e.target)&&e.target!==dot)closeP();},{passive:true});document.addEventListener('click',function(e){if(!p.contains(e.target)&&e.target!==dot)closeP();});function svgIcon(paths){return '<svg xmlns=\"http://w3.org\" width=\"38\" height=\"38\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block;\">'+paths+'</svg>';}var icSet=svgIcon('<path d=\"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z\"/><path d=\"M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\"/>');var icSave=svgIcon('<path d=\"M12 8l0 4l2 2\"/><path d=\"M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5\"/>');var icZip=svgIcon('<path d=\"M5 9l4 0l0 -4\"/><path d=\"M3 3l6 6\"/><path d=\"M5 15l4 0l0 4\"/><path d=\"M3 21l6 -6\"/><path d=\"M19 9l-4 0l0 -4\"/><path d=\"M15 9l6 -6\"/><path d=\"M19 15l-4 0l0 4\"/><path d=\"M15 15l6 6\"/>');var icRam=svgIcon('<path d=\"M4 7l16 0\"/><path d=\"M10 11l0 6\"/><path d=\"M14 11l0 6\"/><path d=\"M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12\"/><path d=\"M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3\"/>');function btn(svg,bg,fn){var b=document.createElement('button');b.type='button';b.className='gs-btn';b.innerHTML=svg;b.style.cssText='background:'+bg+';border:none;border-radius:14px;width:52px;height:52px;padding:0;margin:0;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.7);cursor:pointer;';b.onclick=function(e){e.preventDefault();e.stopPropagation();setTimeout(function(){closeP();fn();},110);};return b;}p.appendChild(btn(icSet,'#3b1d75',function(){AndroidBridge.openSettings(window.location.href);}));p.appendChild(btn(icSave,'#172554',function(){AndroidBridge.openHistory();}));p.appendChild(btn(icZip,'#064e3b',function(){var t='Бро, этот чат уже сильно тормозит, поэтому мы переезжаем в новый чистый чат. Сформируй, пожалуйста, одним компактным bash-блоком для Termux файл AI_CONTEXT.md в корне нашего текущего проекта и сразу запушь его в мой репозиторий на GitHub (аккаунт b0HDJ0PH0). Внутри подробно распиши: 1) Цель, архитектуру, все файлы и текущий этап. 2) Мою среду (Android 9, Root, Termux, сборка без Gradle с урезанным android.jar и системным framework-res.apk, Java 21 без лямбд, API 26+ через Reflection, компактный код без лишних отступов). 3) Все решенные баги. 4) Пуш на GitHub через printf и токен через su. Выдай только один готовый bash-блок (cat << EOF > AI_CONTEXT.md, git add, commit, push) без лишнего текста!';AndroidBridge.copyAndInsert(t);}));p.appendChild(btn(icRam,'#7f1d1d',function(){AndroidBridge.clearMemory();}));wrap.appendChild(dot);wrap.appendChild(p);document.body.appendChild(wrap);}apply();if(!window.gshellTimer){window.gshellTimer=setInterval(function(){apply();try{var fq='';var out=new Array();document.querySelectorAll('span,div').forEach(function(el){if(el.getAttribute('jsname')==='y5v2y'){var t=el.innerText.trim();if(!fq)fq=t;out.push('🧑 ТЫ:\\n'+t);}else if(el.getAttribute('data-container-id')==='main-col'){var cl=el.cloneNode(true);cl.querySelectorAll('.ZIumpf,.tHaXU,button,svg').forEach(function(x){x.remove();});out.push('🤖 GEMINI:\\n'+cl.innerText.trim());}});if(out.length>0){AndroidBridge.syncHistory(fq,out.join('\\n\\n────────────────────\\n\\n'));}}catch(e){}},3000);}})();";
+webView.evaluateJavascript(js, null);
+}
+
+private void insertTextToWeb(final String text) {
+ClipboardManager cb = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+cb.setPrimaryClip(ClipData.newPlainText("Prompt", text));
+String js = "(function(){var list=document.querySelectorAll('textarea, input, div');for(var i=list.length-1;i>=0;i--){var el=list.item(i);if(el.tagName==='TEXTAREA'||el.isContentEditable){el.click();el.focus();break;}}})();";
+webView.evaluateJavascript(js, new ValueCallback<String>() {
+@Override public void onReceiveValue(String v) {
+webView.postDelayed(new Runnable() {
+@Override public void run() {
+webView.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_PASTE));
+webView.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_PASTE));
+}
+}, 150);
+}
+});
+Toast.makeText(this, "Вставлено из буфера!", Toast.LENGTH_SHORT).show();
+}
+
+public class WebAppInterface {
+Context mContext;
+WebAppInterface(Context c) { mContext = c; }
+private void showToast(final String msg) {
+runOnUiThread(new Runnable() { @Override public void run() { Toast.makeText(mContext, msg, Toast.LENGTH_LONG).show(); } });
+}
+
+@JavascriptInterface
+public void openSettings(final String currentUrl) {
+runOnUiThread(new Runnable() {
+@Override
+public void run() {
+LinearLayout box = new LinearLayout(MainActivity.this);
+box.setOrientation(LinearLayout.VERTICAL);
+box.setBackgroundColor(Color.BLACK);
+box.setPadding(24, 16, 24, 16);
+final CheckBox cbPart = new CheckBox(MainActivity.this);
+cbPart.setText("Частицы на фоне (Particles)");
+cbPart.setTextColor(Color.WHITE);
+cbPart.setChecked(prefs.getBoolean("particles_on", true));
+box.addView(cbPart);
+TextView lblUrl = new TextView(MainActivity.this);
+lblUrl.setText("\nСтартовая ссылка чата:");
+lblUrl.setTextColor(Color.LTGRAY);
+lblUrl.setTextSize(12);
+box.addView(lblUrl);
+final EditText editUrl = new EditText(MainActivity.this);
+editUrl.setText(prefs.getString("start_url", DEFAULT_URL));
+editUrl.setTextColor(Color.WHITE);
+editUrl.setBackgroundColor(Color.parseColor("#141414"));
+editUrl.setTextSize(12);
+editUrl.setSingleLine(true);
+box.addView(editUrl);
+Button btnUseCurrent = new Button(MainActivity.this);
+btnUseCurrent.setText("Подставить текущую открытую ссылку");
+btnUseCurrent.setTextColor(Color.WHITE);
+btnUseCurrent.setBackgroundColor(Color.parseColor("#222222"));
+btnUseCurrent.setTextSize(11);
+btnUseCurrent.setOnClickListener(new View.OnClickListener() {
+@Override public void onClick(View v) { editUrl.setText(currentUrl); }
+});
+box.addView(btnUseCurrent);
+TextView lblPr = new TextView(MainActivity.this);
+lblPr.setText("\nМои правила и промпт:");
+lblPr.setTextColor(Color.LTGRAY);
+lblPr.setTextSize(12);
+box.addView(lblPr);
+final EditText edit = new EditText(MainActivity.this);
+edit.setText(prefs.getString("custom_prompt", DEFAULT_PROMPT));
+edit.setTextColor(Color.WHITE);
+edit.setBackgroundColor(Color.parseColor("#141414"));
+edit.setTextSize(12);
+edit.setMinLines(6);
+edit.setMaxLines(10);
+edit.setGravity(Gravity.TOP | Gravity.START);
+box.addView(edit);
+AlertDialog dlg = new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+.setTitle("Настройки и Промпт")
+.setView(box)
+.setPositiveButton("Вставить промпт", new DialogInterface.OnClickListener() {
+@Override public void onClick(DialogInterface d, int w) {
+String val = edit.getText().toString();
+prefs.edit().putBoolean("particles_on", cbPart.isChecked()).putString("custom_prompt", val).putString("start_url", editUrl.getText().toString().trim()).apply();
+injectPanel();
+insertTextToWeb(val);
+}
+})
+.setNeutralButton("Сохранить", new DialogInterface.OnClickListener() {
+@Override public void onClick(DialogInterface d, int w) {
+prefs.edit().putBoolean("particles_on", cbPart.isChecked()).putString("custom_prompt", edit.getText().toString()).putString("start_url", editUrl.getText().toString().trim()).apply();
+injectPanel();
+showToast("Настройки сохранены!");
+}
+})
+.setNegativeButton("Закрыть", null)
+.create();
+if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawableResource(android.R.color.black);
+dlg.show();
+}
+});
+}
+
+@JavascriptInterface
+public void syncHistory(String firstQ, String body) {
+historyMgr.saveOrUpdateSession(currentSessionId, firstQ, body);
+}
+
+@JavascriptInterface
+public void openHistory() {
+historyMgr.openHistoryDialog(new Runnable() {
+@Override public void run() {
+currentSessionId = String.valueOf(System.currentTimeMillis());
+String url = prefs.getString("start_url", DEFAULT_URL);
+if (!url.contains("cs=1")) url += (url.contains("?") ? "&" : "?") + "cs=1";
+webView.loadUrl(url);
+Toast.makeText(MainActivity.this, "Открыт новый чистый чат!", Toast.LENGTH_SHORT).show();
+}
+});
+}
+
+@JavascriptInterface
+public void saveArchive() {
+runOnUiThread(new Runnable() {
+@Override
+public void run() {
+try {
+File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+if (!dir.exists()) dir.mkdirs();
+String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+String path = new File(dir, "Gemini_Chat_" + ts + ".mht").getAbsolutePath();
+webView.saveWebArchive(path, false, new ValueCallback<String>() {
+@Override public void onReceiveValue(String val) {
+if (val != null) Toast.makeText(mContext, "Архив сохранен: Download/Gemini_Chat_" + ts + ".mht", Toast.LENGTH_LONG).show();
+else Toast.makeText(mContext, "Ошибка сохранения .mht!", Toast.LENGTH_LONG).show();
+}
+});
+} catch (Exception e) { showToast("Ошибка доступа к памяти!"); }
+}
+});
+}
+
+@JavascriptInterface
+public void copyAndInsert(final String text) {
+runOnUiThread(new Runnable() { @Override public void run() { insertTextToWeb(text); } });
+}
+
+@JavascriptInterface
+public void clearMemory() {
+runOnUiThread(new Runnable() {
+@Override public void run() {
+webView.clearCache(true);
+System.gc();
+Toast.makeText(mContext, "Кэш очищен!", Toast.LENGTH_SHORT).show();
+}
+});
+}
+}
+
+@Override
+public void onBackPressed() {
+if (webView.canGoBack()) webView.goBack();
+else super.onBackPressed();
+}
+}

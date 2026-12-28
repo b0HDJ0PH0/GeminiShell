@@ -1,3 +1,5 @@
 build/
 android.jar
 debug.keystore
+# Local AI memory dumps
+DUMPS/

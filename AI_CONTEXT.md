@@ -45,7 +45,7 @@
    - Ответы модели лежат внутри `div[data-container-id="main-col"]` (мусор внутри: `.ZIumpf`, `.tHaXU`).
    - НИКОГДА не вешать `MutationObserver` на `document.documentElement` для модификации DOM — это вызывает бесконечный цикл и черный экран при старте. Использовать `setInterval`.
 
-## 3. Текущая архитектура проекта (Релиз v1.1)
+## 3. Текущая архитектура проекта (Релиз v0.2)
 - `AndroidManifest.xml` — тема `@android:style/Theme.Black.NoTitleBar`, `launchMode="singleTask"`, разрешения на память, интернет, `FOREGROUND_SERVICE`, `WAKE_LOCK`.
 - `MainActivity.java` — полноэкранный черный OLED `WebView` (`#000000`), принудительная темная тема через cookie `PREF=f6=400`, скрытие верхней навигации Google, нативный `<canvas>` с 26 частицами (отключаемый), выдвижная док-панель справа по центру (`top: 50%`) с SVG-иконками (Tabler Icons) без синего выделения при тапе (`-webkit-tap-highlight-color: transparent`), редактор промпта и стартового URL (`SharedPreferences`).
 - `KeepAliveService.java` — Foreground-сервис с постоянным уведомлением в шторке (переключение `PARTIAL_WAKE_LOCK` и кнопка полного выхода `System.exit(0)`).
