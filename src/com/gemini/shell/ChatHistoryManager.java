@@ -116,7 +116,6 @@ public void openHistoryDialog(final Runnable onNewChat) {
 act.runOnUiThread(new Runnable() {
 @Override
 public void run() {
-final JSONArray arr = loadAll();
 LinearLayout root = new LinearLayout(act);
 root.setOrientation(LinearLayout.VERTICAL);
 root.setPadding(22, 18, 22, 22);
@@ -128,14 +127,14 @@ btnNew.setBackground(makeCardBg("#064E3B", "#10B981", 5));
 root.addView(btnNew);
 
 ScrollView sv = new ScrollView(act);
-LinearLayout list = new LinearLayout(act);
+final LinearLayout list = new LinearLayout(act);
 list.setOrientation(LinearLayout.VERTICAL);
 list.setPadding(0, 16, 0, 0);
 sv.addView(list);
 root.addView(sv);
 
 final AlertDialog dlg = new AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-.setTitle("История диалогов (" + arr.length() + ")")
+.setTitle("История диалогов")
 .setView(root)
 .create();
 
@@ -144,6 +143,13 @@ btnNew.setOnClickListener(new View.OnClickListener() {
 public void onClick(View v) { dlg.dismiss(); onNewChat.run(); }
 });
 
+final Runnable[] renderRef = new Runnable[1];
+renderRef[0] = new Runnable() {
+@Override
+public void run() {
+list.removeAllViews();
+final JSONArray arr = loadAll();
+dlg.setTitle("История диалогов (" + arr.length() + ")");
 if (arr.length() == 0) {
 TextView empty = new TextView(act);
 empty.setText("\nПока нет сохраненных диалогов. Начни общение, и они появятся здесь автоматически.");
@@ -180,11 +186,15 @@ public void onClick(View v) { openReader(item.optString("title"), item.optString
 });
 row.setOnLongClickListener(new View.OnLongClickListener() {
 @Override
-public boolean onLongClick(View v) { dlg.dismiss(); openEditDialog(arr, index, onNewChat); return true; }
+public boolean onLongClick(View v) { openEditDialog(arr, index, renderRef[0]); return true; }
 });
 list.addView(row);
 }
 }
+}
+};
+
+renderRef[0].run();
 dlg.show();
 styleDialogWindow(dlg);
 }
@@ -263,7 +273,7 @@ d.show();
 styleDialogWindow(d);
 }
 
-private void openEditDialog(final JSONArray arr, final int index, final Runnable onNewChat) {
+private void openEditDialog(final JSONArray arr, final int index, final Runnable onUpdated) {
 final JSONObject item = arr.optJSONObject(index);
 LinearLayout box = new LinearLayout(act);
 box.setOrientation(LinearLayout.VERTICAL);
@@ -310,7 +320,7 @@ try {
 item.put("title", ed.getText().toString().trim());
 saveAll(arr);
 d.dismiss();
-openHistoryDialog(onNewChat);
+if (onUpdated != null) onUpdated.run();
 } catch (Exception ignored) {}
 }
 });
@@ -323,7 +333,7 @@ if (i != index) next.put(arr.optJSONObject(i));
 }
 saveAll(next);
 d.dismiss();
-openHistoryDialog(onNewChat);
+if (onUpdated != null) onUpdated.run();
 }
 });
 

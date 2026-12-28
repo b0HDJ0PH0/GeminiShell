@@ -326,6 +326,7 @@ super.onPageFinished(v, u);
 updateTabUrl(tab, u);
 injectPanel(wv);
 if (getActiveWebView() == wv) {
+if (wv.getVisibility() != View.VISIBLE) {
 wv.setAlpha(0f);
 wv.setVisibility(View.VISIBLE);
 wv.postDelayed(new Runnable() {
@@ -334,7 +335,10 @@ public void run() {
 injectPanel(wv);
 wv.animate().alpha(1f).setDuration(180).start();
 }
-}, 220);
+}, 200);
+} else if (wv.getAlpha() < 0.95f) {
+wv.animate().alpha(1f).setDuration(160).start();
+}
 }
 }
 @Override
