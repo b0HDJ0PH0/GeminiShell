@@ -31,8 +31,8 @@ public class MainActivity extends Activity {
     private boolean hasPausedOnce = false;
     private static final int FILE_CHOOSER_REQ = 202;
     private static final String DEFAULT_URL = getDefaultUrl();
-    private static final String DEFAULT_PROMPT = "ПРАВИЛА ОТВЕТА И СБОРКИ:\n1. Пиши весь код максимально компактно (минифицированно, без лишних отступов, пробелов и пустых строк).\n2. Сборка APK идет в Termux на Android 9 (Java 21) без Gradle:\n- Ресурсы aapt2 компилируются с -I /system/framework/framework-res.apk (сначала aapt2 compile --dir res -o build/res.zip)\n- Классы javac компилируются с -classpath android.jar (урезанный 3.14 МБ)\n- В Java запрещены лямбда-выражения (() ->), используй только анонимные классы (new Runnable()), т.к. в android.jar нет MethodHandles.\n- API 26+ методы (NotificationChannel, startForegroundService) вызывать через Reflection.\n- Длинные URL в bash склеивай по частям.";
-    private static final String DEFAULT_TRANSFER = "Привет, бро! Продолжим работу над проектом в новом чистом чате. Сформируй, пожалуйста, одним компактным bash-блоком для Termux файл AI_CONTEXT.md в корне нашего текущего проекта и сразу запушь его в мой репозиторий на GitHub (аккаунт b0HDJ0PH0). Внутри подробно распиши: 1) Цель, архитектуру, все файлы и текущий этап. 2) Мою среду (Android 9, Root, Termux, сборка без Gradle с урезанным android.jar и системным framework-res.apk, Java 21 без лямбд, API 26+ через Reflection, компактный код без лишних отступов). 3) Все решенные баги. 4) Пуш на GitHub через gh или токен. Выдай только один готовый bash-блок без лишнего текста!";
+    private static final String DEFAULT_PROMPT = "";
+    private static final String DEFAULT_TRANSFER = "Бро на сегодня мы заканчиваем проект и надо все аккуратно сохранить для нового чата и нового тебя, который будет не в курсе происходящего. Сделаем три блока действий так сказать:\n1. Проверим проект на лишний мусор, созданный в процессе работы. Скинь, пожалуйста, код для составления файлового дерева проекта- так будет видно, что за файлы/папки имеются. Ответ пусть выводится в терминал без форматирования, одной строкой, чтобы не занимал много места. Второй командой удалим весь мусор не нужный для продолжения проекта и перейдем ко 2-му блоку.\n2. Создадим три файла: 1 plans- все что мы отложили, хотели, но не сделали, мысли об оптимизации и улучшении проекта, как озвученные мной, так и твои идеи, которые ты мог не озвучить, но которые ты видишь, как профессионал. 2. ai_context- сам знаешь, что это за файл и что туда вносить, от себя попрошу добавить из прошлого ai_context (если он был) перенести сюда актуальную информацию и очень дотошно заполнить этот файл. Так чтобы новый ты продолжил с тем же объёмом информации и нюансами как из текущего чата. Добавляй каждую мелочь- где могут всплыть баги, которые мы уже обошли, что в коде нужно учитывать и так далее. Максимально ответственно подойди, пожалуйста, к этому файлу, чтобы в новом чате мы начали с того же места, где сейчас закончили. 3. project_code содержимое файлов, которые участвуют в проекте (можно дерево проекта), включить все файлы проекта, чтобы новому тебе охватить весь проект разом.\n3. После этого, надо будет залить проект на github, включая apk. Если надо пишем/дополняем Readme.md, скидываем APK с полным описанием, которые сделаны в текущей версии. Обрати внимание- файлы plans, ai_context и project_code я объединил в project_dump* и удалил, поэтому их заливать, естественно, не надо, заливай сразу project_dump*\nДелай каждый блок отдельным сообщением, чтобы выполнять по порядку";
 
     private static String getDefaultUrl() { return "https://" + "www.google" + ".com/search?udm=50&cs=1"; }
 
@@ -142,6 +142,7 @@ public class MainActivity extends Activity {
             if (!perms.isEmpty()) requestPermissions(perms.toArray(new String[0]), 101);
         }
         prefs = getSharedPreferences("GeminiShellPrefs", MODE_PRIVATE);
+        if (!prefs.getBoolean("migrated_v04", false)) { prefs.edit().putString("custom_prompt", "").putString("transfer_prompt", DEFAULT_TRANSFER).putBoolean("migrated_v04", true).apply(); }
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         particlesView = new ParticlesView(this);
@@ -234,6 +235,25 @@ public class MainActivity extends Activity {
         wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         final TabItem tab = new TabItem(sessionId, url, wv);
         wv.addJavascriptInterface(new WebAppInterface(this, tab), "AndroidBridge");
+        wv.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                int w = getResources().getDisplayMetrics().widthPixels;
+                int h = getResources().getDisplayMetrics().heightPixels;
+                if (touchStartX >= (w - dp(76)) && touchStartY > (h * 0.28f) && touchStartY < (h * 0.62f)) {
+                    Toast.makeText(MainActivity.this, "DOM in 3 sec - tap +!", Toast.LENGTH_SHORT).show();
+                    wv.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            String dumpJs = "(function(){try{var nl=String.fromCharCode(10);var ta=document.querySelector(\"textarea,[contenteditable=true]\");var r=ta;for(var i=0;i<6&&r&&r.parentElement&&r.parentElement!==document.body;i++)r=r.parentElement;var dump=\"=== INPUT ===\"+nl+(r?r.outerHTML:\"none\");var mcs=document.querySelectorAll(\"[data-container-id=main-col]\");var lastMc=mcs.length?mcs[mcs.length-1]:null;var mb=lastMc;for(var j=0;j<4&&mb&&mb.parentElement&&mb.parentElement!==document.body;j++)mb=mb.parentElement;var actRow=\"none\";if(lastMc){var pEl=lastMc.parentElement;for(var k=0;k<4&&pEl;k++){if(pEl.querySelectorAll(\"button,[role=button]\").length>=2){actRow=pEl.outerHTML.slice(-3500);break;}pEl=pEl.parentElement;}}dump+=nl+\"=== ANSWER_BTNS ===\"+nl+actRow;var menus=document.querySelectorAll(\"[role=menu],[role=dialog],[aria-modal=true]\");var md=\"\";menus.forEach(function(m){if(m.offsetHeight>40)md+=m.outerHTML.slice(0,4000)+nl;});dump+=nl+\"=== MENU ===\"+nl+(md||\"none\");AndroidBridge.copyDebug(dump);}catch(err){AndroidBridge.copyDebug(\"ERR:\"+err);}})();";
+                            wv.evaluateJavascript(dumpJs, null);
+                        }
+                    }, 3000);
+                    return true;
+                }
+                return false;
+            }
+        });
         wv.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
@@ -440,57 +460,29 @@ public class MainActivity extends Activity {
         } else { super.onActivityResult(requestCode, resultCode, data); }
     }
 
-    private void injectPanel(WebView targetWv) {
+                private void injectPanel(WebView targetWv) {
         if (targetWv == null) return;
         applyWebBg(targetWv);
         boolean pOn = prefs.getBoolean("particles_on", true);
+        String[] tc = getThemeColors();
         String svgNs = "http://www.w3" + ".org/2000/svg";
-        String js = "(function(){var pOn=" + pOn + ";" +
-            "function cleanBottom(){try{" +
-            "var ta=document.querySelector('textarea,[contenteditable=\"true\"]');" +
-            "var barRoot=ta?ta.parentElement:null;" +
-            "for(var up=0;up<5&&barRoot&&barRoot.parentElement&&barRoot.parentElement!==document.body;up++){" +
-            "if(barRoot.getBoundingClientRect().height>140)break;barRoot=barRoot.parentElement;}" +
-            "if(barRoot){var tr=ta.getBoundingClientRect();barRoot.querySelectorAll('button,[role=\"button\"],a').forEach(function(b){" +
-            "if(b.closest('[role=\"menu\"],[role=\"listbox\"],[role=\"dialog\"]'))return;" +
-            "var r=b.getBoundingClientRect();if(r.width===0)return;" +
-            "var lb=((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.getAttribute('data-ved')||'')).toLowerCase();" +
-            "var isSend=lb.indexOf('отправ')!==-1||lb.indexOf('send')!==-1||lb.indexOf('поиск')!==-1||lb.indexOf('search')!==-1;" +
-            "var isPlus=lb.indexOf('добав')!==-1||lb.indexOf('add')!==-1||lb.indexOf('плюс')!==-1||lb.indexOf('plus')!==-1||lb.indexOf('влож')!==-1||lb.indexOf('attach')!==-1||(r.left<tr.left+10);" +
-            "if(!isSend&&!isPlus&&(r.left>=tr.right-15||lb.indexOf('микрофон')!==-1||lb.indexOf('голос')!==-1||lb.indexOf('voice')!==-1||lb.indexOf('mic')!==-1||lb.indexOf('камер')!==-1||lb.indexOf('картинк')!==-1||lb.indexOf('объектив')!==-1||lb.indexOf('lens')!==-1||lb.indexOf('image')!==-1||lb.indexOf('camera')!==-1)){b.style.setProperty('display','none','important');}" +
-            "});}" +
-            "document.querySelectorAll('div,span,p').forEach(function(el){" +
-            "if(el.id==='gshell-wrap'||el.closest('#gshell-wrap'))return;" +
-            "if(el.children.length<=2){var tx=(el.innerText||'').trim();if(tx.indexOf('ИИ может ошибаться')!==-1||tx.indexOf('Проверяйте его ответы')!==-1||tx.indexOf('AI can make mistakes')!==-1){el.style.setProperty('display','none','important');}}" +
-            "if(el.tagName==='DIV'&&!el.closest('[role=\"menu\"],[role=\"dialog\"]')&&!el.querySelector('textarea,[contenteditable=\"true\"]')){" +
-            "var cs=window.getComputedStyle(el);" +
-            "if((cs.position==='fixed'||cs.position==='absolute')&&el.offsetWidth>=window.innerWidth*0.8&&el.offsetHeight>=window.innerHeight*0.45){el.style.setProperty('display','none','important');}" +
-            "}" +
-            "});" +
-            "document.querySelectorAll('[data-container-id=\"main-col\"]').forEach(function(mc){" +
-            "var box=mc.parentElement||mc;" +
-            "box.querySelectorAll('button,[role=\"button\"]').forEach(function(b){" +
-            "if(b.closest('#gshell-wrap'))return;" +
-            "var lb=((b.getAttribute('aria-label')||'')+' '+(b.title||'')+' '+(b.innerText||'')).toLowerCase();" +
-            "if(lb.indexOf('копир')===-1&&lb.indexOf('copy')===-1){b.style.setProperty('display','none','important');}" +
-            "});" +
-            "});" +
-            "}catch(e){}}" +
-            "function apply(){var h=document.head||document.documentElement;if(h){var st=document.getElementById('gshell-dark');if(!st){st=document.createElement('style');st.id='gshell-dark';h.appendChild(st);}" +
+        String js = "(function(){window._gsTheme={pOn:" + pOn + ",pBg:'" + tc[0] + "',pBr:'" + tc[1] + "',bBg:'" + tc[2] + "',bBr:'" + tc[3] + "',icCol:'" + tc[4] + "'};" +
+            "function apply(){var T=window._gsTheme||{pOn:true,pBg:'#0A0A0E',pBr:'#2A2A35',bBg:'#111116',bBr:'#2A2A35',icCol:'#E2E8F0'};var pOn=T.pOn,pBg=T.pBg,pBr=T.pBr,bBg=T.bBg,bBr=T.bBr,icCol=T.icCol;var h=document.head||document.documentElement;if(h){var st=document.getElementById('gshell-dark');if(!st){st=document.createElement('style');st.id='gshell-dark';h.appendChild(st);}" +
             "var hideTop='header,#searchform,.sfbg,#top_nav,#hdtb,[role=\"navigation\"],[role=\"tablist\"],.zGVn2e,.gb_Jd,span.tFCbEd{display:none!important;height:0!important;overflow:hidden!important;}body{padding-top:26px!important;}';" +
-            "var hideJunk='[aria-label*=\"микрофон\" i],[aria-label*=\"голос\" i],[aria-label*=\"voice\" i],[aria-label*=\"объектив\" i],[aria-label*=\"lens\" i],[aria-label*=\"картинк\" i],[aria-label*=\"image\" i]{display:none!important;}';" +
             "var bgCss=pOn?'html,body,main,section,article,#rcnt,#center_col,#cnt,#appbar{background:transparent!important;background-color:transparent!important;}pre,code{background:rgba(15,15,20,0.82)!important;}':'html,body{background:#000000!important;}';" +
+            "var inputClean='.umNuof,.nQtEIb,[data-xid=\"NgqJJd\"],.Zze5V,.tHaXU,[data-xid=\"h4gG8\"],.vpw7Fc,button.nQpXxb.PlA8td,[aria-label*=\"микрофон\" i],[aria-label*=\"голос\" i],[aria-label*=\"voice\" i],[aria-label*=\"загрузить изображение\" i],[aria-label*=\"объектив\" i],[aria-label*=\"lens\" i]{display:none!important;opacity:0!important;pointer-events:none!important;}html,body{overflow-y:auto!important;}[data-xid=\"aim-mars-input-plate\"],.AgWCw,.b7ROub,.rJkohe,.xm5Wye,.lUxx6{background:transparent!important;background-color:transparent!important;border:none!important;box-shadow:none!important;}.wYOqBc,.P04Dsb,.fXao5b,.UrrEJe,.UEnp2c,.d4HWzd{display:none!important;background:transparent!important;}#action-menu,#action-menu *,.DymhEe,.f8J3Md,.qK3bcf,.WXsX9e,.allFU,.RjVCgb,.otUuze,.mhCpif{background:'+pBg+'!important;background-color:'+pBg+'!important;color:'+icCol+'!important;border-color:'+pBr+'!important;}.esoFne{background:'+pBg+'!important;border:1px solid '+pBr+'!important;border-radius:24px!important;box-shadow:none!important;}.esoFne .uMMzHc,.tcA7pd .uMMzHc{background:'+bBg+'!important;border:1px solid '+bBr+'!important;color:'+icCol+'!important;}#action-menu-toolbar,.rXmRKe[role=\"menu\"],.ecHJbe{background:'+pBg+'!important;border:1px solid '+pBr+'!important;border-radius:16px!important;}#action-menu-toolbar .nQpXxb.gUmKBb,#action-menu-toolbar .qP3qJc{background:'+bBg+'!important;border:1px solid '+bBr+'!important;border-radius:12px!important;color:'+icCol+'!important;}';" +
+            "var msgClean='button[aria-label*=\"Нравится\" i],button[aria-label*=\"Не нравится\" i],button[aria-label*=\"Поделиться\" i],button[aria-label*=\"Экспорт\" i],button[aria-label*=\"Другие\" i],button[aria-label*=\"Ещё\" i],button[aria-label*=\"Дополнительно\" i],button[aria-label*=\"Озвучить\" i],button[aria-label*=\"Good response\" i],button[aria-label*=\"Bad response\" i],button[aria-label*=\"Share\" i],button[aria-label*=\"More\" i],button[aria-label*=\"Listen\" i],[data-container-id=\"main-col\"] button:not([aria-label*=\"копир\" i]):not([aria-label*=\"copy\" i]){display:none!important;}';" +
             "var noAnim='*:not(#gshell-wrap):not(#gshell-wrap *){animation:none!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}*:not(#gshell-wrap):not(#gshell-wrap *)::before,*:not(#gshell-wrap):not(#gshell-wrap *)::after{animation:none!important;transition:none!important;background-image:none!important;box-shadow:none!important;}';" +
-            "var animCss='#gshell-dock,#gshell-handle,#gshell-panel,.gs-btn{-webkit-tap-highlight-color:transparent!important;outline:none!important;user-select:none!important;}#gshell-dock{transition:transform 0.24s cubic-bezier(0.2,0.8,0.2,1);}.gs-btn{transition:transform 0.12s ease,background 0.15s ease!important;}.gs-btn:active{transform:scale(0.88)!important;background:#1C1C24!important;}@keyframes gsSpin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}@keyframes gsBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.12;transform:scale(0.65)}}@keyframes gsFlip{0%{transform:translate(0,0) rotate(0deg);opacity:1}45%{transform:translate(7px,-7px) rotate(14deg);opacity:0}55%{transform:translate(-5px,5px) rotate(-6deg);opacity:0}100%{transform:translate(0,0) rotate(0deg);opacity:1}}.gs-anim-spin svg{animation:gsSpin 0.42s cubic-bezier(0.3,0.9,0.3,1)!important;}.gs-anim-stars .st1{animation:gsBlink 0.22s ease 0s!important;}.gs-anim-stars .st2{animation:gsBlink 0.22s ease 0.13s!important;}.gs-anim-stars .st3{animation:gsBlink 0.22s ease 0.26s!important;}.gs-anim-flip .pg-top{transform-origin:center;animation:gsFlip 0.44s ease!important;}';" +
-            "st.innerHTML=':root{color-scheme:dark!important;}'+hideTop+hideJunk+bgCss+noAnim+animCss;}" +
-            "if(!document.body)return;cleanBottom();" +
-            "document.querySelectorAll('a,div,span').forEach(function(el){var tx=(el.innerText||'').trim();if(tx==='Картинки'||tx==='Видео'||tx==='Авиабилеты'||tx==='Покупки'){var r=el.getBoundingClientRect();if(r.top>=0&&r.top<150){var bar=el.closest('header,nav,.T47uwc,.crJ18e')||el.parentElement.parentElement.parentElement;if(bar&&bar.id!=='gshell-wrap')bar.style.display='none';}}});" +
+            "var animCss='#gshell-dock,#gshell-handle,#gshell-panel,.gs-btn{-webkit-tap-highlight-color:transparent!important;outline:none!important;user-select:none!important;}#gshell-dock{transition:transform 0.24s cubic-bezier(0.2,0.8,0.2,1);}.gs-btn{transition:transform 0.12s ease!important;}.gs-btn:active{transform:scale(0.88)!important;}@keyframes gsSpin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}@keyframes gsBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.12;transform:scale(0.65)}}@keyframes gsFlip{0%{transform:translate(0,0) rotate(0deg);opacity:1}45%{transform:translate(7px,-7px) rotate(14deg);opacity:0}55%{transform:translate(-5px,5px) rotate(-6deg);opacity:0}100%{transform:translate(0,0) rotate(0deg);opacity:1}}.gs-anim-spin svg{animation:gsSpin 0.42s cubic-bezier(0.3,0.9,0.3,1)!important;}.gs-anim-stars .st1{animation:gsBlink 0.22s ease 0s!important;}.gs-anim-stars .st2{animation:gsBlink 0.22s ease 0.13s!important;}.gs-anim-stars .st3{animation:gsBlink 0.22s ease 0.26s!important;}.gs-anim-flip .pg-top{transform-origin:center;animation:gsFlip 0.44s ease!important;}';" +
+            "st.innerHTML=':root{color-scheme:dark!important;--gm3-sys-color-surface:'+pBg+'!important;--gm3-sys-color-surface-container:'+pBg+'!important;--gm3-sys-color-surface-container-low:'+pBg+'!important;--gm3-sys-color-surface-container-high:'+bBg+'!important;--gm3-sys-color-surface-container-highest:'+bBg+'!important;}'+hideTop+bgCss+inputClean+msgClean+noAnim+animCss;" +
+            "var hd=document.getElementById('gshell-handle'),pn=document.getElementById('gshell-panel');if(hd){hd.style.background=pBg;hd.style.borderColor=pBr;}if(pn){pn.style.background=pBg;pn.style.borderColor=pBr;}document.querySelectorAll('.gs-btn').forEach(function(b){b.style.background=bBg;b.style.borderColor=bBr;});document.querySelectorAll('#gshell-panel svg').forEach(function(s){s.setAttribute('stroke',icCol);});}" +
+            "if(!document.body)return;" +
             "if(document.getElementById('gshell-wrap'))return;" +
             "var wrap=document.createElement('div');wrap.id='gshell-wrap';" +
             "var dock=document.createElement('div');dock.id='gshell-dock';dock.style.cssText='position:fixed;top:50%;right:0;transform:translate(calc(100% - 22px),-50%);z-index:2147483647;display:flex;flex-direction:row;align-items:center;touch-action:none;';" +
-            "var hdl=document.createElement('div');hdl.id='gshell-handle';hdl.style.cssText='width:22px;height:60px;border-radius:10px 0 0 10px;background:#0D0D12;border:1px solid #2A2A35;border-right:none;box-shadow:-3px 0 12px rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;flex-shrink:0;';" +
+            "var hdl=document.createElement('div');hdl.id='gshell-handle';hdl.style.cssText='width:22px;height:60px;border-radius:10px 0 0 10px;background:'+pBg+';border:1px solid '+pBr+';border-right:none;box-shadow:-3px 0 12px rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;flex-shrink:0;';" +
             "hdl.innerHTML='<span style=\"width:2px;height:24px;background:#71717A;border-radius:2px;\"></span><span style=\"width:2px;height:24px;background:#71717A;border-radius:2px;\"></span>';" +
-            "var p=document.createElement('div');p.id='gshell-panel';p.style.cssText='display:flex;flex-direction:column;gap:8px;background:#0A0A0E;padding:8px;border-radius:16px 0 0 16px;border:1px solid #262630;border-right:none;box-shadow:-6px 4px 22px rgba(0,0,0,0.95);';" +
+            "var p=document.createElement('div');p.id='gshell-panel';p.style.cssText='display:flex;flex-direction:column;gap:8px;background:'+pBg+';padding:8px;border-radius:16px 0 0 16px;border:1px solid '+pBr+';border-right:none;box-shadow:-6px 4px 22px rgba(0,0,0,0.95);';" +
             "var isOpen=false,sx=0,startShift=0,dragging=false;" +
             "function panelW(){return p.offsetWidth||66;}" +
             "function setShift(px){dock.style.transform='translate('+px+'px,-50%)';}" +
@@ -502,13 +494,13 @@ public class MainActivity extends Activity {
             "hdl.onclick=function(e){e.stopPropagation();if(isOpen)closeP();else openP();};" +
             "document.addEventListener('touchstart',function(e){if(isOpen&&!dock.contains(e.target))closeP();},{passive:true});" +
             "document.addEventListener('click',function(e){if(isOpen&&!dock.contains(e.target))closeP();});" +
-            "function svgIcon(paths){return '<svg xmlns=\"" + svgNs + "\" width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#E2E8F0\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block;\">'+paths+'</svg>';}" +
+            "function svgIcon(paths){return '<svg xmlns=\"" + svgNs + "\" width=\"34\" height=\"34\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"'+icCol+'\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"display:block;\">'+paths+'</svg>';}" +
             "var icSet=svgIcon('<path d=\"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z\"/><path d=\"M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\"/>');" +
             "var icPts=svgIcon('<path class=\"st1\" d=\"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2z\"/><path class=\"st2\" d=\"M16 6a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2z\"/><path class=\"st3\" d=\"M9 18a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z\"/>');" +
             "var icClip=svgIcon('<path d=\"M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2\"/><rect x=\"9\" y=\"3\" width=\"6\" height=\"4\" rx=\"2\"/><g class=\"pg-top\"><path d=\"M9 12h6\"/><path d=\"M9 16h4\"/></g>');" +
             "var icPlus=svgIcon('<path d=\"M12 5l0 14\"/><path d=\"M5 12l14 0\"/>');" +
             "var icClose=svgIcon('<path d=\"M18 6l-12 12\"/><path d=\"M6 6l12 12\"/>');" +
-            "function btn(svg,animCls,fn){var b=document.createElement('button');b.type='button';b.className='gs-btn';b.innerHTML=svg;b.style.cssText='background:#111116;border:1px solid #2A2A35;border-radius:12px;width:48px;height:48px;padding:0;margin:0;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.8);cursor:pointer;';b.onclick=function(e){e.preventDefault();e.stopPropagation();b.classList.remove(animCls);void b.offsetWidth;b.classList.add(animCls);setTimeout(function(){closeP();fn();},340);};return b;}" +
+            "function btn(svg,animCls,fn){var b=document.createElement('button');b.type='button';b.className='gs-btn';b.innerHTML=svg;b.style.cssText='background:'+bBg+';border:1px solid '+bBr+';border-radius:12px;width:48px;height:48px;padding:0;margin:0;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.8);cursor:pointer;';b.onclick=function(e){e.preventDefault();e.stopPropagation();b.classList.remove(animCls);void b.offsetWidth;b.classList.add(animCls);setTimeout(function(){closeP();fn();},340);};return b;}" +
             "p.appendChild(btn(icSet,'gs-anim-spin',function(){AndroidBridge.openSettings(window.location.href);}));" +
             "p.appendChild(btn(icPts,'gs-anim-stars',function(){AndroidBridge.openParticlesSettings();}));" +
             "p.appendChild(btn(icClip,'gs-anim-flip',function(){AndroidBridge.openTransferDialog();}));" +
@@ -517,10 +509,9 @@ public class MainActivity extends Activity {
             "dock.appendChild(hdl);dock.appendChild(p);wrap.appendChild(dock);document.body.appendChild(wrap);setTimeout(closeP,10);}" +
             "apply();" +
             "if(!window.gshellTimer){window.gshellTimer=setInterval(function(){apply();try{" +
-            "var turns=new Array();" +
-            "document.querySelectorAll('span,div').forEach(function(el){if(el.getAttribute('jsname')==='y5v2y'||el.getAttribute('data-container-id')==='main-col'){turns.push(el);}});" +
-            "if(turns.length>10){for(var k=0;k<turns.length-10;k++){var blk=turns.at(k);while(blk&&blk.parentElement&&blk.parentElement!==document.body&&blk.parentElement.id!=='gshell-wrap'&&!blk.parentElement.contains(document.querySelector('textarea'))&&blk.parentElement.querySelectorAll('[jsname=\"y5v2y\"],[data-container-id=\"main-col\"]').length===1){blk=blk.parentElement;}if(blk&&blk.id!=='gshell-wrap'&&!blk.contains(document.querySelector('textarea'))){blk.innerHTML='';blk.style.display='none';blk.remove();}}}" +
-            "}catch(e){}},1200);}})();";
+            "document.querySelectorAll('[data-container-id=\"main-col\"]').forEach(function(mc){var root=mc.parentElement||mc;root.querySelectorAll('button,[role=\"button\"]').forEach(function(b){var lb=((b.getAttribute('aria-label')||'')+' '+(b.innerText||'')).toLowerCase();if(lb.indexOf('копир')===-1&&lb.indexOf('copy')===-1&&lb.indexOf('источ')===-1&&lb.indexOf('source')===-1){b.style.setProperty('display','none','important');}});});document.querySelectorAll('span,div,p').forEach(function(el){if(el.children.length===0){var t=(el.innerText||'').trim();if(t.indexOf('ИИ может ошибаться')!==-1||t.indexOf('Проверяйте его ответы')!==-1||t.indexOf('AI can make mistakes')!==-1)el.style.setProperty('display','none','important');}});var turns=document.querySelectorAll('[jsname=\"y5v2y\"],[data-container-id=\"main-col\"]');" +
+            "if(turns.length>10){for(var k=0;k<turns.length-10;k++){var blk=turns[k];while(blk&&blk.parentElement&&blk.parentElement!==document.body&&blk.parentElement.id!=='gshell-wrap'&&!blk.parentElement.contains(document.querySelector('textarea'))&&blk.parentElement.querySelectorAll('[jsname=\"y5v2y\"],[data-container-id=\"main-col\"]').length===1){blk=blk.parentElement;}if(blk&&blk.id!=='gshell-wrap'&&!blk.contains(document.querySelector('textarea'))){blk.innerHTML='';blk.style.display='none';blk.remove();}}}" +
+            "}catch(e){}},3500);}})();";
         targetWv.evaluateJavascript(js, null);
     }
 
@@ -540,6 +531,14 @@ public class MainActivity extends Activity {
             }
         }, 260);
         Toast.makeText(this, "Текст вставлен и скопирован!", Toast.LENGTH_SHORT).show();
+    }
+
+        private String[] getThemeColors() {
+        int t = prefs.getInt("ui_theme", 0);
+        if (t == 1) return new String[]{"#050A18", "#1E40AF", "#0A132C", "#2563EB", "#DBEAFE"};
+        if (t == 2) return new String[]{"#120508", "#991B1B", "#1D080D", "#DC2626", "#FEE2E2"};
+        if (t == 3) return new String[]{"#040A04", "#22C55E", "#091409", "#EAB308", "#4ADE80"};
+        return new String[]{"#0A0A0E", "#2A2A35", "#111116", "#2A2A35", "#E2E8F0"};
     }
 
     private GradientDrawable makeCardBg(String fillHex, String strokeHex, int radiusPx) {
@@ -578,27 +577,51 @@ public class MainActivity extends Activity {
                     lblUrl.setText("Стартовая ссылка чата:"); lblUrl.setTextColor(Color.parseColor("#94A3B8")); lblUrl.setTextSize(12); box.addView(lblUrl);
                     final EditText editUrl = new EditText(MainActivity.this);
                     editUrl.setText(prefs.getString("start_url", DEFAULT_URL)); editUrl.setTextColor(Color.WHITE);
-                    editUrl.setBackground(makeCardBg("#111116", "#2A2A35", 5)); editUrl.setPadding(16, 12, 16, 12); editUrl.setTextSize(12); editUrl.setSingleLine(true); box.addView(editUrl);
+                    editUrl.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5)); editUrl.setPadding(16, 12, 16, 12); editUrl.setTextSize(12); editUrl.setSingleLine(true); box.addView(editUrl);
                     Button btnUseCurrent = new Button(MainActivity.this);
                     btnUseCurrent.setText("Подставить текущую открытую ссылку"); btnUseCurrent.setTextColor(Color.WHITE);
-                    btnUseCurrent.setBackground(makeCardBg("#111116", "#2A2A35", 5)); btnUseCurrent.setTextSize(11);
+                    btnUseCurrent.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5)); btnUseCurrent.setTextSize(11);
                     LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     uLp.setMargins(0, 8, 0, 14); btnUseCurrent.setLayoutParams(uLp);
                     btnUseCurrent.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { editUrl.setText(currentUrl); } }); box.addView(btnUseCurrent);
+                    TextView lblTh = new TextView(MainActivity.this);
+                    lblTh.setText("Цветовая схема интерфейса:"); lblTh.setTextColor(Color.parseColor("#94A3B8")); lblTh.setTextSize(12); box.addView(lblTh);
+                    LinearLayout thRow = new LinearLayout(MainActivity.this);
+                    thRow.setOrientation(LinearLayout.HORIZONTAL); thRow.setPadding(0, 6, 0, 14);
+                    final String[] thNames = new String[]{"Строгая", "Вечерняя", "Дракула", "Терминал"};
+                    final String[][] thPal = new String[][]{{"#111116","#2A2A35"},{"#0A132C","#2563EB"},{"#1D080D","#DC2626"},{"#091409","#22C55E"}};
+                    for (int ti = 0; ti < 4; ti++) {
+                        final int idx = ti;
+                        Button tb = new Button(MainActivity.this);
+                        tb.setText(thNames[ti]); tb.setTextColor(Color.WHITE); tb.setTextSize(10);
+                        tb.setPadding(8, 4, 8, 4); tb.setMinHeight(0); tb.setMinimumHeight(0);
+                        tb.setBackground(makeCardBg(thPal[ti][0], thPal[ti][1], 5));
+                        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        tlp.setMargins(ti == 0 ? 0 : 6, 0, 0, 0); tb.setLayoutParams(tlp);
+                        tb.setOnClickListener(new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                prefs.edit().putInt("ui_theme", idx).apply();
+                                for (int k = 0; k < tabs.size(); k++) injectPanel(tabs.get(k).webView);
+                                showToast("Тема: " + thNames[idx]);
+                            }
+                        });
+                        thRow.addView(tb);
+                    }
+                    box.addView(thRow);
                     TextView lblPr = new TextView(MainActivity.this);
                     lblPr.setText("Мои правила и промпт:"); lblPr.setTextColor(Color.parseColor("#94A3B8")); lblPr.setTextSize(12); box.addView(lblPr);
                     final EditText edit = new EditText(MainActivity.this);
-                    edit.setText(prefs.getString("custom_prompt", DEFAULT_PROMPT)); edit.setTextColor(Color.WHITE);
-                    edit.setBackground(makeCardBg("#111116", "#2A2A35", 5)); edit.setPadding(16, 12, 16, 12); edit.setTextSize(12);
+                    edit.setText(prefs.getString("custom_prompt", DEFAULT_PROMPT)); edit.setHint("Пусто"); edit.setHintTextColor(Color.parseColor("#64748B")); edit.setTextColor(Color.WHITE);
+                    edit.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5)); edit.setPadding(16, 12, 16, 12); edit.setTextSize(12);
                     edit.setMinLines(5); edit.setMaxLines(8); edit.setGravity(Gravity.TOP | Gravity.START); box.addView(edit);
                     LinearLayout btnRow = new LinearLayout(MainActivity.this);
                     btnRow.setOrientation(LinearLayout.HORIZONTAL); btnRow.setGravity(Gravity.END); btnRow.setPadding(0, 18, 0, 0);
                     Button btnSave = new Button(MainActivity.this);
-                    btnSave.setText("Сохранить"); btnSave.setTextColor(Color.WHITE); btnSave.setBackground(makeCardBg("#111116", "#2A2A35", 5));
+                    btnSave.setText("Сохранить"); btnSave.setTextColor(Color.WHITE); btnSave.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5));
                     LinearLayout.LayoutParams bLp1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     bLp1.setMargins(0, 0, 12, 0); btnSave.setLayoutParams(bLp1);
                     Button btnInsert = new Button(MainActivity.this);
-                    btnInsert.setText("Вставить промпт"); btnInsert.setTextColor(Color.WHITE); btnInsert.setBackground(makeCardBg("#111116", "#3F3F50", 5));
+                    btnInsert.setText("Вставить промпт"); btnInsert.setTextColor(Color.WHITE); btnInsert.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5));
                     btnRow.addView(btnSave); btnRow.addView(btnInsert); box.addView(btnRow);
                     final AlertDialog dlg = new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Настройки и Промпт").setView(sv).create();
                     btnSave.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { prefs.edit().putString("custom_prompt", edit.getText().toString()).putString("start_url", editUrl.getText().toString().trim()).apply(); dlg.dismiss(); showToast("Настройки сохранены!"); } });
@@ -624,7 +647,7 @@ public class MainActivity extends Activity {
                     final int[] col = new int[]{prefs.getInt("pt_color", Color.parseColor("#6366F1"))};
                     final Button btnToggle = new Button(MainActivity.this);
                     btnToggle.setText(isOn[0] ? "Выкл частицы (сейчас АКТИВНЫ)" : "Вкл частицы (сейчас ВЫКЛЮЧЕНЫ)");
-                    btnToggle.setTextColor(Color.WHITE); btnToggle.setBackground(makeCardBg("#111116", "#2A2A35", 5));
+                    btnToggle.setTextColor(Color.WHITE); btnToggle.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5));
                     box.addView(btnToggle);
                     final Runnable liveUpdate = new Runnable() {
                         @Override
@@ -681,6 +704,7 @@ public class MainActivity extends Activity {
             parent.addView(sb);
         }
 
+        @JavascriptInterface public void copyDebug(final String txt){runOnUiThread(new Runnable(){@Override public void run(){ClipboardManager cb=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);cb.setPrimaryClip(ClipData.newPlainText("DOM",txt));try{java.io.FileOutputStream fos=new java.io.FileOutputStream("/sdcard/Download/dom_dump.txt");fos.write(txt.getBytes("UTF-8"));fos.close();}catch(Exception ignored){}Toast.makeText(MainActivity.this,"DOM в буфере и Download/dom_dump.txt!",Toast.LENGTH_SHORT).show();}});}
         @JavascriptInterface public void newTab() { runOnUiThread(new Runnable() { @Override public void run() { addNewTab(String.valueOf(System.currentTimeMillis()), getStartUrl(), true); } }); }
         @JavascriptInterface public void closeTab() { runOnUiThread(new Runnable() { @Override public void run() { closeCurrentTab(); } }); }
 
@@ -695,17 +719,17 @@ public class MainActivity extends Activity {
                     TextView lblTr = new TextView(MainActivity.this);
                     lblTr.setText("Текст запроса для переноса контекста в новый чат:"); lblTr.setTextColor(Color.parseColor("#94A3B8")); lblTr.setTextSize(12); box.addView(lblTr);
                     final EditText editTr = new EditText(MainActivity.this);
-                    editTr.setText(prefs.getString("transfer_prompt", DEFAULT_TRANSFER)); editTr.setTextColor(Color.WHITE);
-                    editTr.setBackground(makeCardBg("#111116", "#2A2A35", 5)); editTr.setPadding(16, 12, 16, 12); editTr.setTextSize(12);
+                    editTr.setText(prefs.getString("transfer_prompt", DEFAULT_TRANSFER)); editTr.setHint("Пусто"); editTr.setHintTextColor(Color.parseColor("#64748B")); editTr.setTextColor(Color.WHITE);
+                    editTr.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5)); editTr.setPadding(16, 12, 16, 12); editTr.setTextSize(12);
                     editTr.setMinLines(6); editTr.setMaxLines(10); editTr.setGravity(Gravity.TOP | Gravity.START); box.addView(editTr);
                     LinearLayout btnRow = new LinearLayout(MainActivity.this);
                     btnRow.setOrientation(LinearLayout.HORIZONTAL); btnRow.setGravity(Gravity.END); btnRow.setPadding(0, 18, 0, 0);
                     Button btnSave = new Button(MainActivity.this);
-                    btnSave.setText("Сохранить"); btnSave.setTextColor(Color.WHITE); btnSave.setBackground(makeCardBg("#111116", "#2A2A35", 5));
+                    btnSave.setText("Сохранить"); btnSave.setTextColor(Color.WHITE); btnSave.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5));
                     LinearLayout.LayoutParams bLp1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     bLp1.setMargins(0, 0, 12, 0); btnSave.setLayoutParams(bLp1);
                     Button btnInsert = new Button(MainActivity.this);
-                    btnInsert.setText("Вставить промпт"); btnInsert.setTextColor(Color.WHITE); btnInsert.setBackground(makeCardBg("#111116", "#3F3F50", 5));
+                    btnInsert.setText("Вставить промпт"); btnInsert.setTextColor(Color.WHITE); btnInsert.setBackground(makeCardBg(getThemeColors()[2], getThemeColors()[3], 5));
                     btnRow.addView(btnSave); btnRow.addView(btnInsert); box.addView(btnRow);
                     final AlertDialog dlg = new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Перенос чата (Сжатие)").setView(sv).create();
                     btnSave.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { prefs.edit().putString("transfer_prompt", editTr.getText().toString()).apply(); dlg.dismiss(); showToast("Текст переноса сохранен!"); } });
